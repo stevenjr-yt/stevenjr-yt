@@ -239,20 +239,24 @@ def generate_snake_svg(grid, dark=True):
     targets = {(x, y) for x in range(cols) for y in range(rows) if grid[x][y] > 0}
 
     # Initial snake of length 4 at top-left
-    init_len = 4
     head = (3, 0)
     snake = [(3, 0), (2, 0), (1, 0), (0, 0)]
 
-    # History of states: list of (snake_list, eaten_cell_or_None)
-    # Eat lower levels first or nearest target via BFS
+    # Sweep left-to-right (sort targets by x, then nearest y) so the snake moves smoothly across the board without tangling
     frames = [(list(snake), None)]
     remaining = set(targets)
+    eaten_count = 0
     if head in remaining:
         remaining.remove(head)
-        snake.append(snake[-1])
+        eaten_count += 1
 
     while remaining:
-        path = bfs_path(head, remaining, cols, rows)
+        # Pick closest target weighted slightly toward left-to-right sweep to avoid messy backtracking
+        best_target = min(
+            remaining,
+            key=lambda t: (t[0] // 4, abs(t[0] - head[0]) + abs(t[1] - head[1]))
+        )
+        path = bfs_path(head, {best_target}, cols, rows)
         if not path:
             break
         for step in path:
@@ -261,8 +265,12 @@ def generate_snake_svg(grid, dark=True):
             if head in remaining:
                 remaining.remove(head)
                 eaten_now = head
-                # Grow by keeping the tail (appending duplicate at end before shifting)
-                snake = [head] + snake
+                eaten_count += 1
+                # Grow longer as it eats (+1 segment every 2 food items, up to ~38 segments, sleek & never messy)
+                if eaten_count % 2 == 1:
+                    snake = [head] + snake
+                else:
+                    snake = [head] + snake[:-1]
             else:
                 snake = [head] + snake[:-1]
             frames.append((list(snake), eaten_now))
@@ -270,21 +278,17 @@ def generate_snake_svg(grid, dark=True):
     text_coords = build_text_targets("DCSC - SteVenJr")
     max_len = max(len(frames[-1][0]), len(text_coords))
 
-    # Build final text-formation frame:
-    # Map each segment i to a text coordinate (wrapping/stacking excess segments onto text coords)
-    text_frame = []
-    for i in range(max_len):
-        text_frame.append(text_coords[i % len(text_coords)])
+    text_frame = [text_coords[i % len(text_coords)] for i in range(max_len)]
 
     # Timing:
-    # 0% -> 70%: Eating & growing across the grid
-    # 70% -> 78%: Morphing/gliding into "DCSC - SteVenJr"
-    # 78% -> 95%: Hold "DCSC - SteVenJr" clearly
-    # 95% -> 100%: Fade out / reset cleanly
-    eat_end_pct = 70.0
+    # 0% -> 72%: Eating & growing smoothly across the grid
+    # 72% -> 78%: Gliding into "DCSC - SteVenJr"
+    # 78% -> 95%: Hold "DCSC - SteVenJr" cleanly
+    # 95% -> 100%: Fade out / reset
+    eat_end_pct = 72.0
     morph_end_pct = 78.0
     hold_end_pct = 95.0
-    total_ms = max(18000, len(frames) * 85)
+    total_ms = max(22000, len(frames) * 95)
 
     if dark:
         palette = {
@@ -294,8 +298,7 @@ def generate_snake_svg(grid, dark=True):
             "c2": "#034525",
             "c3": "#0f6d31",
             "c4": "#00c647",
-            "snake": "#a855f7",
-            "snake_glow": "#c084fc",
+            "snake": "purple",
         }
     else:
         palette = {
@@ -305,11 +308,9 @@ def generate_snake_svg(grid, dark=True):
             "c2": "#40c463",
             "c3": "#30a14e",
             "c4": "#216e39",
-            "snake": "#9333ea",
-            "snake_glow": "#a855f7",
+            "snake": "purple",
         }
 
-    # Track when each cell is eaten
     eaten_pct = {}
     n_frames = max(1, len(frames) - 1)
     for idx, (_, eaten) in enumerate(frames):
@@ -317,12 +318,11 @@ def generate_snake_svg(grid, dark=True):
             eaten_pct[eaten] = round((idx / n_frames) * eat_end_pct, 2)
 
     css_parts = [
-        f":root{{--cb:{palette['cb']};--ce:{palette['ce']};--c1:{palette['c1']};--c2:{palette['c2']};--c3:{palette['c3']};--c4:{palette['c4']};--cs:{palette['snake']};--cg:{palette['snake_glow']}}}",
+        f":root{{--cb:{palette['cb']};--ce:{palette['ce']};--c1:{palette['c1']};--c2:{palette['c2']};--c3:{palette['c3']};--c4:{palette['c4']};--cs:{palette['snake']}}}",
         f".c{{shape-rendering:geometricPrecision;fill:var(--ce);stroke-width:1px;stroke:var(--cb);width:12px;height:12px}}",
         f".s{{shape-rendering:geometricPrecision;fill:var(--cs);animation:none {total_ms}ms linear infinite}}",
     ]
 
-    # Contribution cell animations
     cell_rects = []
     cell_idx = 0
     for x in range(cols):
@@ -342,61 +342,56 @@ def generate_snake_svg(grid, dark=True):
             else:
                 cell_rects.append(f'<rect class="c" x="{px}" y="{py}" rx="2" ry="2"/>')
 
-    # Snake segment animations
-    # Downsample keyframes if frames > 160 so CSS stays compact & fast in browsers
-    sample_indices = list(range(len(frames)))
-    if len(sample_indices) > 150:
-        step = len(sample_indices) / 150.0
-        sampled = [sample_indices[int(i * step)] for i in range(150)]
-        if sampled[-1] != len(frames) - 1:
-            sampled.append(len(frames) - 1)
-        sample_indices = sampled
-
+    # Emit exact frame keyframes (no downsampling so snake never cuts diagonally)
     snake_rects = []
+    eat_len = len(frames[-1][0])
     for seg_i in range(max_len):
-        # Segment size tapers slightly for tail during eating, uniform 13px for crisp text
-        is_text_only = seg_i >= len(frames[-1][0])
+        # Classic tapered size during eating (14.4 head down to 9.2 tail), clean 11.5 for text-only pixels
+        if seg_i == 0:
+            sz = 14.4
+        elif seg_i < eat_len:
+            sz = max(9.0, round(13.5 - (seg_i / max(1, eat_len)) * 4.5, 1))
+        else:
+            sz = 11.5
+        offset = round((16.0 - sz) / 2.0, 2)
+        rx = round(sz * 0.31, 1)
+
         kf_lines = []
         last_pos = None
         last_op = None
 
-        for fi in sample_indices:
-            sn, _ = frames[fi]
+        for fi, (sn, _) in enumerate(frames):
             pct = round((fi / n_frames) * eat_end_pct, 2)
             if seg_i < len(sn):
                 sx, sy = sn[seg_i]
                 op = 1
             else:
-                # Not yet grown: park invisibly at current tail
                 sx, sy = sn[-1]
                 op = 0
             pos = (sx * 16, sy * 16)
-            if pos != last_pos or op != last_op:
+            if pos != last_pos or op != last_op or fi == len(frames) - 1:
                 kf_lines.append(f"{pct}%{{transform:translate({pos[0]}px,{pos[1]}px);opacity:{op}}}")
                 last_pos = pos
                 last_op = op
 
-        # Morph to text target
         tx, ty = text_frame[seg_i]
         tpos = (tx * 16, ty * 16)
-        kf_lines.append(f"{morph_end_pct}%{{transform:translate({tpos[0]}px,{tpos[1]}px);opacity:1;fill:var(--cg)}}")
-        kf_lines.append(f"{hold_end_pct}%{{transform:translate({tpos[0]}px,{tpos[1]}px);opacity:1;fill:var(--cg)}}")
+        kf_lines.append(f"{morph_end_pct}%{{transform:translate({tpos[0]}px,{tpos[1]}px);opacity:1}}")
+        kf_lines.append(f"{hold_end_pct}%{{transform:translate({tpos[0]}px,{tpos[1]}px);opacity:1}}")
 
-        # Reset cleanly at 100%
         sn0, _ = frames[0]
         p0 = sn0[seg_i] if seg_i < len(sn0) else sn0[-1]
         op0 = 1 if seg_i < len(sn0) else 0
         kf_lines.append(f"98%{{transform:translate({tpos[0]}px,{tpos[1]}px);opacity:0}}")
         kf_lines.append(f"99%{{transform:translate({p0[0]*16}px,{p0[1]*16}px);opacity:0}}")
-        kf_lines.append(f"100%{{transform:translate({p0[0]*16}px,{p0[1]*16}px);opacity:{op0};fill:var(--cs)}}")
+        kf_lines.append(f"100%{{transform:translate({p0[0]*16}px,{p0[1]*16}px);opacity:{op0}}}")
 
         sname = f"s{seg_i}"
         css_parts.append(f"@keyframes {sname}{{{''.join(kf_lines)}}}.s.{sname}{{animation-name:{sname}}}")
-        snake_rects.append(f'<rect class="s {sname}" x="1.5" y="1.5" width="13" height="13" rx="3.5" ry="3.5"/>')
+        snake_rects.append(f'<rect class="s {sname}" x="{offset}" y="{offset}" width="{sz}" height="{sz}" rx="{rx}" ry="{rx}"/>')
 
-    # Progress bar at bottom
     css_parts.append(
-        f"@keyframes pb{{0%{{transform:scaleX(0)}}70%{{transform:scaleX(1)}}95%,100%{{transform:scaleX(1)}}}}"
+        f"@keyframes pb{{0%{{transform:scaleX(0)}}72%{{transform:scaleX(1)}}95%,100%{{transform:scaleX(1)}}}}"
         f".pb{{fill:var(--c4);transform-origin:0 0;animation:pb {total_ms}ms linear infinite}}"
     )
 
