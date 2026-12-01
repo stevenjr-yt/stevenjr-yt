@@ -32,6 +32,7 @@ I am a Computer Science student at **IIB Darmajaya** with a deep passion for **C
 
 ### 📜 Professional Certifications
 
+* ✅ **Google Cybersecurity Professional Certificate** - Google.
 * ✅ **Fortinet Certified Associate (FCA)** - Cybersecurity.
 * ✅ **Fortinet Fundamentals** - Cybersecurity.
 * ✅ **Junior Network Administration** - BNSP Indonesia.
