@@ -1,0 +1,13 @@
+<svg width="300" height="165" viewBox="0 0 300 165" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .header { font: 600 18px 'Segoe UI', Ubuntu, Sans-Serif; fill: #70a5fd; }
+    .lang-name { font: 400 12px 'Segoe UI', Ubuntu, Sans-Serif; fill: #c0caf5; }
+  </style>
+  <rect x="0.5" y="0.5" rx="4.5" height="164" width="299" fill="#1a1b27" stroke="#292e42"/>
+  <text x="25" y="34" class="header">Most Used Languages</text>
+  <svg x="25" y="52" width="250" height="8">
+    <clipPath id="clip"><rect x="0" y="0" width="250" height="8" rx="4"/></clipPath>
+    <g clip-path="url(#clip)"><rect x="0.00" y="0" width="94.24" height="8" fill="#4F5D95"/><rect x="94.24" y="0" width="70.90" height="8" fill="#e34c26"/><rect x="165.14" y="0" width="54.10" height="8" fill="#f1e05a"/><rect x="219.24" y="0" width="16.68" height="8" fill="#3572A5"/><rect x="235.93" y="0" width="7.53" height="8" fill="#663399"/><rect x="243.46" y="0" width="6.54" height="8" fill="#00ADD8"/></g>
+  </svg>
+  <g transform="translate(25, 88)"><circle cx="5" cy="-4" r="5" fill="#4F5D95"/><text x="15" y="0" class="lang-name">PHP 37.7%</text></g><g transform="translate(160, 88)"><circle cx="5" cy="-4" r="5" fill="#e34c26"/><text x="15" y="0" class="lang-name">HTML 28.4%</text></g><g transform="translate(25, 113)"><circle cx="5" cy="-4" r="5" fill="#f1e05a"/><text x="15" y="0" class="lang-name">JavaScript 21.6%</text></g><g transform="translate(160, 113)"><circle cx="5" cy="-4" r="5" fill="#3572A5"/><text x="15" y="0" class="lang-name">Python 6.7%</text></g><g transform="translate(25, 138)"><circle cx="5" cy="-4" r="5" fill="#663399"/><text x="15" y="0" class="lang-name">CSS 3.0%</text></g><g transform="translate(160, 138)"><circle cx="5" cy="-4" r="5" fill="#00ADD8"/><text x="15" y="0" class="lang-name">Go 2.6%</text></g>
+</svg>
